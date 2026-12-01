@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ThHTMLAttributes } from "react";
 import { Button } from "@cloudflare/kumo/components/button";
 import { Table } from "@cloudflare/kumo/components/table";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { usePublicAdminConfig } from "../lib/adminTitle";
 import { apiGet } from "../lib/api";
 import { formatDateTime } from "../lib/dateFormat";
@@ -57,6 +59,8 @@ interface Overview {
   }[];
 }
 
+const columnHeaderProps: ThHTMLAttributes<HTMLTableCellElement> = { scope: "col" };
+
 export function OverviewPage() {
   const { t } = useTranslation();
   const adminConfig = usePublicAdminConfig();
@@ -82,13 +86,8 @@ export function OverviewPage() {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("overview")}</h1>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-kumo-subtle">
-            {t("overviewHint")}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t("overview")}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-md border border-kumo-line bg-kumo-base px-2 py-1 text-xs tabular-nums text-kumo-subtle">
             {t("consoleVersion")} {data.version}
@@ -105,7 +104,7 @@ export function OverviewPage() {
           icon={<Users size={20} />}
           label={t("users")}
           value={data.totals.users}
-          detail={`${data.totals.admins} ${t("admins")}`}
+          detail={t("adminCount", { count: data.totals.admins })}
         />
         <MetricCard
           icon={<Desktop size={20} />}
@@ -167,10 +166,7 @@ export function OverviewPage() {
               className="mt-0.5 shrink-0 text-kumo-brand"
               size={20}
             />
-            <div>
-              <h2 className="font-semibold">{t("recentActivity")}</h2>
-              <p className="mt-1 text-sm text-kumo-subtle">{t("recentActivityHint")}</p>
-            </div>
+            <h2 className="font-semibold">{t("recentActivity")}</h2>
           </div>
           <div className="grid gap-4 2xl:grid-cols-2">
             <RecentLoginTable rows={data.recent_logins} />
@@ -260,13 +256,14 @@ function MetricCard({
 function RecentLoginTable({ rows }: { rows: Overview["recent_logins"] }) {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 overflow-x-auto rounded-lg border border-kumo-line [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+    <TableScrollRegion label={t("loginLogs")} className="rounded-lg border border-kumo-line [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
       <Table>
+        <caption className="px-3 py-2 text-left text-sm font-medium">{t("loginLogs")}</caption>
         <Table.Header>
           <Table.Row>
-            <Table.Head>{t("loginLogs")}</Table.Head>
-            <Table.Head>{t("ip")}</Table.Head>
-            <Table.Head>{t("client")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("userId")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("ip")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("client")}</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -280,20 +277,21 @@ function RecentLoginTable({ rows }: { rows: Overview["recent_logins"] }) {
         </Table.Body>
       </Table>
       {rows.length === 0 && <TableState tone="empty">{t("noData")}</TableState>}
-    </div>
+    </TableScrollRegion>
   );
 }
 
 function RecentConnectionTable({ rows }: { rows: Overview["recent_connections"] }) {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 overflow-x-auto rounded-lg border border-kumo-line [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+    <TableScrollRegion label={t("auditConn")} className="rounded-lg border border-kumo-line [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
       <Table>
+        <caption className="px-3 py-2 text-left text-sm font-medium">{t("auditConn")}</caption>
         <Table.Header>
           <Table.Row>
-            <Table.Head>{t("auditConn")}</Table.Head>
-            <Table.Head>{t("deviceId")}</Table.Head>
-            <Table.Head>{t("action")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("connId")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("deviceId")}</Table.Head>
+            <Table.Head {...columnHeaderProps}>{t("action")}</Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -307,7 +305,7 @@ function RecentConnectionTable({ rows }: { rows: Overview["recent_connections"] 
         </Table.Body>
       </Table>
       {rows.length === 0 && <TableState tone="empty">{t("noData")}</TableState>}
-    </div>
+    </TableScrollRegion>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@cloudflare/kumo/components/button";
+import { AppTitle } from "../lib/adminTitle";
 import { Input } from "@cloudflare/kumo/components/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -73,6 +74,7 @@ export function EnrollTotpPage() {
 
   return (
     <section className="grid min-h-full place-items-center bg-kumo-base px-4 py-6 text-kumo-default">
+      <AppTitle pageTitle={t("totpEnrollmentRequired")} />
       <div className="auth-form auth-panel mx-auto w-full max-w-md space-y-4 rounded-xl border border-kumo-line bg-kumo-elevated p-5 sm:p-7">
         <h1 className="text-xl font-semibold">{t("totpEnrollmentRequired")}</h1>
         <p className="text-sm leading-6 text-kumo-subtle">{t("totpSetupHint")}</p>

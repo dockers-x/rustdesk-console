@@ -17,6 +17,7 @@ import { useKumoToastManager } from "@cloudflare/kumo/components/toast";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DialogBody, DialogFooter, DialogHeader, dialogPanelClass, resourceFormDialogPanelClass } from "../components/DialogLayout";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { TagPicker } from "../components/TagPicker";
 import { WebClientActions } from "../components/WebClientActions";
 import { apiGet, apiPatch, apiPost, apiPut, http } from "../lib/api";
@@ -203,7 +204,7 @@ export function AddressBookPage() {
               <Plus size={16} />{t("bookNewShared")}
             </Button>
           </div>
-          <div className="overflow-x-auto">
+          <TableScrollRegion label={t("bookShared")}>
           <Table>
             <Table.Header>
               <Table.Row>
@@ -237,7 +238,7 @@ export function AddressBookPage() {
               ))}
             </Table.Body>
           </Table>
-          </div>
+          </TableScrollRegion>
           {profiles.isPending && <TableState tone="loading">{t("loading")}</TableState>}
           {profiles.error && <TableState tone="error">{message(profiles.error, t("operationFailed"))}</TableState>}
           {profiles.data?.total === 0 && <TableState tone="empty">{t("noData")}</TableState>}
@@ -442,7 +443,7 @@ function DeviceTable({ rows, actions, trash = false }: {
   const { t } = useTranslation();
   const headers = ["deviceId", "devices", "alias", "tags", "note", ...(trash ? ["bookDeletedAt"] : []), "actions"];
   return (
-    <div className="min-w-0 overflow-x-auto">
+    <TableScrollRegion label={t(trash ? "bookTrash" : "devices")}>
     <Table>
       <Table.Header>
         <Table.Row>{headers.map((key) => <Table.Head key={key}>{t(key)}</Table.Head>)}</Table.Row>
@@ -466,7 +467,7 @@ function DeviceTable({ rows, actions, trash = false }: {
         ))}
       </Table.Body>
     </Table>
-    </div>
+    </TableScrollRegion>
   );
 }
 

@@ -25,6 +25,7 @@ import {
 } from "../components/DialogLayout";
 import { InlineMessage } from "../components/InlineMessage";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { apiGet, apiPost } from "../lib/api";
 import {
   NotificationTemplatesPanel,
@@ -386,7 +387,7 @@ export function NotificationRoutingPage() {
             {t("notificationRulesHint")}
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <TableScrollRegion label={t("notificationRules")}>
           <Table>
             <Table.Header>
               <Table.Row>
@@ -489,7 +490,7 @@ export function NotificationRoutingPage() {
             (subscriptions.data?.list ?? []).length === 0 && (
               <TableState tone="empty">{t("notificationRulesEmpty")}</TableState>
             )}
-        </div>
+        </TableScrollRegion>
       </section>
 
       <section className="rounded-lg border border-kumo-line bg-kumo-elevated">
@@ -499,7 +500,7 @@ export function NotificationRoutingPage() {
             {t("notificationDeliveriesHint")}
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <TableScrollRegion label={t("notificationDeliveries")}>
           <Table>
             <Table.Header>
               <Table.Row>
@@ -562,7 +563,7 @@ export function NotificationRoutingPage() {
             (deliveries.data?.list ?? []).length === 0 && (
               <TableState tone="empty">{t("notificationDeliveriesEmpty")}</TableState>
             )}
-        </div>
+        </TableScrollRegion>
       </section>
 
       <NotificationTemplatesPanel />

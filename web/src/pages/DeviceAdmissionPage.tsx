@@ -12,6 +12,7 @@ import { Table } from "@cloudflare/kumo/components/table";
 import { Dialog } from "@cloudflare/kumo/components/dialog";
 import { useKumoToastManager } from "@cloudflare/kumo/components/toast";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DialogBody, DialogFooter, DialogHeader, dialogPanelClass } from "../components/DialogLayout";
 import { apiGet, apiPost, apiPut } from "../lib/api";
@@ -149,7 +150,7 @@ export function DeviceAdmissionPage() {
           <Input label={t("deviceId")} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           <Button variant="secondary" onClick={() => void devices.refetch()}>{t("refresh")}</Button>
         </div>
-        <div className="overflow-x-auto">
+        <TableScrollRegion label={t("deviceAdmission")}>
           <Table className="min-w-max">
             <Table.Header><Table.Row>
               {["deviceId", "admissionFingerprint", "status", "updatedAt", "actions"].map((key) => <Table.Head key={key}>{t(key)}</Table.Head>)}
@@ -179,7 +180,7 @@ export function DeviceAdmissionPage() {
               ))}
             </Table.Body>
           </Table>
-        </div>
+        </TableScrollRegion>
         {devices.isPending && <TableState tone="loading">{t("loading")}</TableState>}
         {devices.error && <TableState tone="error">{devices.error.message}</TableState>}
         {devices.data?.total === 0 && <TableState tone="empty">{t("noData")}</TableState>}

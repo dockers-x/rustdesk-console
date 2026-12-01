@@ -11,15 +11,18 @@ const TONE_CLASS: Record<InlineMessageTone, string> = {
 export function InlineMessage({
   tone,
   children,
+  id,
   className = "",
 }: {
   tone: InlineMessageTone;
   children: ReactNode;
+  id?: string;
   className?: string;
 }) {
   const Icon = tone === "error" ? WarningCircle : CheckCircle;
   return (
     <div
+      id={id}
       role={tone === "error" ? "alert" : "status"}
       className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm leading-5 ${TONE_CLASS[tone]} ${className}`}
     >

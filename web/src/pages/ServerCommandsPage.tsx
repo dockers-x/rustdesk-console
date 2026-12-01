@@ -16,6 +16,7 @@ import {
   dialogPanelClass,
 } from "../components/DialogLayout";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { apiGet, apiPatch, apiPost, ApiError } from "../lib/api";
 
 const ID_TARGET = "21115";
@@ -578,7 +579,7 @@ export function ServerCommandsPage() {
         </Dialog>
       </Dialog.Root>
 
-      <div className="overflow-x-auto rounded-lg border border-kumo-line">
+      <TableScrollRegion label={t("serverCommands")} className="rounded-lg border border-kumo-line">
         <Table>
           <Table.Header>
             <Table.Row>
@@ -646,7 +647,7 @@ export function ServerCommandsPage() {
         {!list.isLoading && !list.error && (list.data?.list ?? []).length === 0 && (
           <TableState tone="empty">{t("noData")}</TableState>
         )}
-      </div>
+      </TableScrollRegion>
 
       <Dialog.Root open={formOpen} onOpenChange={setFormOpen}>
         <Dialog size="lg" className={dialogPanelClass}>

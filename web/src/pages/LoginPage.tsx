@@ -11,7 +11,7 @@ import {
   canAccessConsolePath,
   hasAdminAccess,
 } from "../lib/access";
-import { useAppBranding } from "../lib/adminTitle";
+import { AppTitle, useAppBranding } from "../lib/adminTitle";
 import { apiGet, apiPost, ApiError } from "../lib/api";
 import { clearOidcCode, getOidcCode, setOidcCode, setToken } from "../lib/auth";
 
@@ -166,7 +166,6 @@ export function LoginPage() {
     });
     setVerificationCode("");
     setTrustBrowser(false);
-    setMessage(t(res.tfa_type === "tfa_check" ? "totpChallengeHint" : "emailChallengeHint"));
     return true;
   };
 
@@ -474,12 +473,11 @@ export function LoginPage() {
     ? t("initialSetupSubtitle")
     : resetStep !== "idle"
       ? t("passwordResetSubtitle")
-      : challenge
-        ? t("loginVerificationSubtitle")
-        : null;
+      : null;
 
   return (
     <div className="relative min-h-full overflow-auto bg-kumo-base px-4 py-6 text-kumo-default sm:px-6 lg:px-8">
+      <AppTitle pageTitle={formTitle} />
       <div className="login-grid-bg pointer-events-none absolute inset-0 opacity-60" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-kumo-brand/70" />
       <div className="relative z-10 mx-auto grid min-h-[calc(100dvh-3rem)] w-full max-w-6xl items-center">
@@ -620,26 +618,21 @@ export function LoginPage() {
               )}
               {setupChecked && !setupMode && resetStep === "idle" && challenge && (
                 <>
-                  <div className="rounded-lg border border-kumo-line bg-kumo-elevated p-3 text-sm leading-6">
-                    <div className="font-medium">
-                      {challenge.tfaType === "tfa_check"
-                        ? t("totpVerification")
-                        : t("emailVerification")}
-                    </div>
-                    <div className="mt-1 break-words text-kumo-subtle">
-                      {challenge.tfaType === "tfa_check"
-                        ? t("totpChallengeDescription")
-                        : t("emailChallengeDescription", {
-                            email: challenge.email || challenge.username || t("account"),
-                          })}
-                    </div>
-                  </div>
+                  <p id="login-code-hint" className="break-words text-sm leading-6 text-kumo-subtle">
+                    {challenge.tfaType === "tfa_check"
+                      ? t("totpChallengeDescription")
+                      : t("emailChallengeDescription", {
+                          email: challenge.email || challenge.username || t("account"),
+                        })}
+                  </p>
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-medium">
                       {t("verificationCode")}
                     </span>
                     <Input
                       aria-label={t("verificationCode")}
+                      aria-describedby={error ? "login-code-hint login-code-error" : "login-code-hint"}
+                      aria-invalid={error ? true : undefined}
                       value={verificationCode}
                       inputMode="numeric"
                       autoComplete="one-time-code"
@@ -665,10 +658,7 @@ export function LoginPage() {
                       </p>
                     </div>
                   )}
-                  {message && (
-                    <InlineMessage tone="success">{message}</InlineMessage>
-                  )}
-                  {error && <InlineMessage tone="error">{error}</InlineMessage>}
+                  {error && <InlineMessage id="login-code-error" tone="error">{error}</InlineMessage>}
                   <Button
                     variant="primary" type="submit"
                     className="w-full justify-center"

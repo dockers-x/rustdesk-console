@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { cn } from "@cloudflare/kumo/utils";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { usePublicAdminConfig } from "../lib/adminTitle";
 import { apiPost } from "../lib/api";
 import { formatDateTime } from "../lib/dateFormat";
@@ -98,7 +99,7 @@ export function DiagnosticsPage() {
           </TableState>
         )}
         {data && (
-          <div className="overflow-x-auto rounded-lg border border-kumo-line">
+          <TableScrollRegion label={t("runtimeChecks")} className="rounded-lg border border-kumo-line">
             <Table>
               <Table.Header>
                 <Table.Row>
@@ -127,7 +128,7 @@ export function DiagnosticsPage() {
                 ))}
               </Table.Body>
             </Table>
-          </div>
+          </TableScrollRegion>
         )}
       </section>
     </div>

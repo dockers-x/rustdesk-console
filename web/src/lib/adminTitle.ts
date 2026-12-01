@@ -35,17 +35,23 @@ export function useAppBranding() {
   };
 }
 
-export function AppTitleController() {
-  const { title, faviconUrl } = useAppBranding();
-
-  useEffect(() => {
-    document.title = title;
-  }, [title]);
+export function AppFaviconController() {
+  const { faviconUrl } = useAppBranding();
 
   useEffect(() => {
     const favicon = document.querySelector<HTMLLinkElement>("#console-favicon");
     if (favicon) favicon.href = faviconUrl;
   }, [faviconUrl]);
+
+  return null;
+}
+
+export function AppTitle({ pageTitle }: { pageTitle?: string }) {
+  const { title } = useAppBranding();
+
+  useEffect(() => {
+    document.title = pageTitle ? `${pageTitle} | ${title}` : title;
+  }, [pageTitle, title]);
 
   return null;
 }

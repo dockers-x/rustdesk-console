@@ -446,7 +446,7 @@ export function MyProfilePage() {
                 ref={avatarInputRef}
                 type="file"
                 accept="image/*"
-                className="sr-only"
+                hidden
                 disabled={uploadAvatar.isPending}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

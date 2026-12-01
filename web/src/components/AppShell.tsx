@@ -34,6 +34,7 @@ import {
   Ticket,
   SignIn,
   PlugsConnected,
+  Prohibit,
   Pulse,
   User,
   Users,
@@ -43,7 +44,7 @@ import {
 } from "@phosphor-icons/react";
 import { clearToken, getAuthSessionId } from "../lib/auth";
 import { canAccessConsolePath, type RestrictedConsoleRole } from "../lib/access";
-import { useAppBranding } from "../lib/adminTitle";
+import { AppTitle, useAppBranding } from "../lib/adminTitle";
 import { storagePath } from "../lib/storageProfiles";
 import { getMode, setMode } from "../lib/theme";
 import { selfSignedEnabled, useFeatures } from "../features/self-signed-client/api";
@@ -81,6 +82,7 @@ const NAV_ICONS: Record<string, IconType> = {
   oauth: Key,
   addressBook: AddressBook,
   deviceAdmission: ShieldCheck,
+  blocklistTitle: Prohibit,
   collections: Folders,
   shareRules: ShieldCheck,
   shareRecords: ShareNetwork,
@@ -249,9 +251,10 @@ export function AppShell({
       window.matchMedia(MOBILE_QUERY).matches,
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const mobileNavRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
   const mobileNavToggleRef = useRef<HTMLButtonElement>(null);
   const mobileNavWasOpen = useRef(false);
+  const focusWorkspaceAfterNavigation = useRef(false);
   const workspaceRef = useRef<HTMLElement>(null);
   const [dark, setDark] = useState(() => getMode() === "dark");
   const visibleNavSections = useMemo(
@@ -309,6 +312,7 @@ export function AppShell({
   useEffect(() => {
     if (!isMobile) {
       mobileNavWasOpen.current = false;
+      focusWorkspaceAfterNavigation.current = false;
       return;
     }
     if (mobileNavOpen) {
@@ -322,8 +326,10 @@ export function AppShell({
     }
     if (!mobileNavWasOpen.current) return;
     mobileNavWasOpen.current = false;
+    const focusTarget = focusWorkspaceAfterNavigation.current ? workspaceRef : mobileNavToggleRef;
+    focusWorkspaceAfterNavigation.current = false;
     const frame = window.requestAnimationFrame(() => {
-      mobileNavToggleRef.current?.focus();
+      focusTarget.current?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [isMobile, mobileNavOpen]);
@@ -351,6 +357,7 @@ export function AppShell({
   const activeItem = activeSection?.items.find((item) =>
     isItemActive(location.pathname, item),
   );
+  const activeTitle = activeItem ? t(activeItem.key) : undefined;
 
   useEffect(() => {
     const activeSection = visibleNavSections.find((section) =>
@@ -364,6 +371,7 @@ export function AppShell({
 
   return (
     <div className="admin-shell relative flex h-full overflow-hidden bg-kumo-base text-kumo-default">
+      <AppTitle pageTitle={activeTitle} />
       <a
         href="#main-content"
         inert={isMobile && mobileNavOpen}
@@ -387,7 +395,7 @@ export function AppShell({
           onClick={() => setMobileNavOpen(false)}
         />
       )}
-      <aside
+      <div
         id="console-navigation"
         ref={mobileNavRef}
         onKeyDown={(event) => {
@@ -418,11 +426,10 @@ export function AppShell({
               ? 64
               : 240,
         }}
-        aria-hidden={isMobile && !mobileNavOpen}
-        aria-label={isMobile ? t("mainNavigation") : undefined}
-        aria-modal={isMobile ? true : undefined}
+        aria-label={isMobile && mobileNavOpen ? t("mainNavigation") : undefined}
+        aria-modal={isMobile && mobileNavOpen ? true : undefined}
         inert={isMobile && !mobileNavOpen}
-        role={isMobile ? "dialog" : undefined}
+        role={isMobile && mobileNavOpen ? "dialog" : undefined}
       >
         <div
           className={cn(
@@ -477,7 +484,7 @@ export function AppShell({
                     <CaretDown
                       size={14}
                       className={cn(
-                        "transition-transform",
+                        "transition-transform motion-reduce:transition-none",
                         !(openSections[section.key] ?? true) && "-rotate-90",
                       )}
                     />
@@ -491,7 +498,11 @@ export function AppShell({
                       end={item.end}
                       title={t(item.key)}
                       aria-label={t(item.key)}
-                      onClick={closeMobileNav}
+                      onClick={(event) => {
+                        if (!isMobile || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        focusWorkspaceAfterNavigation.current = location.pathname !== item.to;
+                        closeMobileNav();
+                      }}
                       className={({ isActive }) =>
                         cn(
                           "admin-nav-link relative flex min-h-9 items-center gap-2.5 rounded-lg px-3 py-2 text-sm max-md:min-h-11",
@@ -529,7 +540,7 @@ export function AppShell({
             );
           })}
         </nav>
-      </aside>
+      </div>
 
       <div
         className="flex min-w-0 flex-1 flex-col"
@@ -555,11 +566,11 @@ export function AppShell({
           >
             <List size={18} />
           </Button>
-          {activeSection && activeItem && (
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden shrink-0 text-kumo-subtle sm:inline">{t(activeSection.key)}</span>
-              <span className="hidden text-kumo-subtle sm:inline" aria-hidden="true">/</span>
-              <span className="truncate font-medium" title={t(activeItem.key)}>{t(activeItem.key)}</span>
+          {activeSection && activeTitle && (
+            <div className="hidden min-w-0 items-center gap-2 text-sm md:flex">
+              <span className="shrink-0 text-kumo-subtle">{t(activeSection.key)}</span>
+              <span className="text-kumo-subtle" aria-hidden="true">/</span>
+              <span className="truncate font-medium" title={activeTitle}>{activeTitle}</span>
             </div>
           )}
           </div>
@@ -571,6 +582,7 @@ export function AppShell({
               className="min-h-11 min-w-11 justify-center md:min-h-0 md:min-w-0"
               onClick={toggleTheme}
               aria-label={t("theme")}
+              aria-pressed={dark}
             >
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </Button>

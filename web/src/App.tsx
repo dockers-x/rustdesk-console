@@ -17,7 +17,7 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getAuthStateSnapshot, subscribeAuthState } from "./lib/auth";
-import { AppTitleController } from "./lib/adminTitle";
+import { AppFaviconController, AppTitle } from "./lib/adminTitle";
 import { ForceChangePasswordPage } from "./pages/ForceChangePasswordPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -124,18 +124,20 @@ function RouteLoading() {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   return (
     <HashRouter>
-      <AppTitleController />
+      <AppFaviconController />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/pair-device" element={<EnrollmentPage />} />
-        <Route path="/guest-connect" element={<WebGuestPage />} />
+        <Route path="/register" element={<><AppTitle pageTitle={t("register")} /><RegisterPage /></>} />
+        <Route path="/pair-device" element={<><AppTitle pageTitle={t("enrollmentTitle")} /><EnrollmentPage /></>} />
+        <Route path="/guest-connect" element={<><AppTitle pageTitle={t("webGuestTitle")} /><WebGuestPage /></>} />
         <Route
           path="/change-password"
           element={
             <RequireAuth allowPasswordChange>
+              <AppTitle pageTitle={t("changePassword")} />
               <ForceChangePasswordPage />
             </RequireAuth>
           }

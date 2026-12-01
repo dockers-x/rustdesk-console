@@ -21,6 +21,7 @@ import {
   resourceFormDialogPanelClass,
 } from "../components/DialogLayout";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { TagPicker } from "../components/TagPicker";
 import { usePublicAdminConfig } from "../lib/adminTitle";
 import { apiGet, apiPost, http } from "../lib/api";
@@ -284,6 +285,8 @@ export function ResourcePage({
   }, [data, page, totalPages]);
   const showActions =
     cfg.rowActions || cfg.canEdit !== false || cfg.canDelete !== false;
+  // The user actions are wider than several data columns combined.
+  const actionColumnPin = cfg.name === "users" ? undefined : "right";
 
   return (
     <div>
@@ -327,12 +330,7 @@ export function ResourcePage({
       )}
 
       <div className="admin-surface overflow-hidden rounded-xl border border-kumo-line">
-        <div
-          className="resource-table min-w-0 overflow-x-auto focus-visible:-outline-offset-2"
-          role="region"
-          aria-label={t("scrollableTable")}
-          tabIndex={0}
-        >
+        <TableScrollRegion label={t(cfg.titleKey)} className="resource-table">
           <Table className="min-w-max [&_th]:whitespace-nowrap [&_td]:align-middle">
             <Table.Header>
               <Table.Row>
@@ -342,7 +340,7 @@ export function ResourcePage({
                   </Table.Head>
                 ))}
                 {showActions && (
-                  <Table.Head sticky="right">{t("actions")}</Table.Head>
+                  <Table.Head sticky={actionColumnPin}>{t("actions")}</Table.Head>
                 )}
               </Table.Row>
             </Table.Header>
@@ -357,7 +355,7 @@ export function ResourcePage({
                     </Table.Cell>
                   ))}
                   {showActions && (
-                    <Table.Cell sticky="right">
+                    <Table.Cell sticky={actionColumnPin}>
                       <div className="flex flex-wrap items-center gap-1">
                         {cfg.rowActions?.(row, t, {
                           openDelete: (target) => {
@@ -394,7 +392,7 @@ export function ResourcePage({
               ))}
             </Table.Body>
           </Table>
-        </div>
+        </TableScrollRegion>
         {isLoading && <TableState tone="loading">{t("loading")}</TableState>}
         {error && (
           <TableState tone="error">

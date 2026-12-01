@@ -17,6 +17,7 @@ import {
 } from "../components/DialogLayout";
 import { InlineMessage } from "../components/InlineMessage";
 import { TableState } from "../components/TableState";
+import { TableScrollRegion } from "../components/TableScrollRegion";
 import { apiGet, apiPost, apiPut } from "../lib/api";
 
 type MmdbKind = "country" | "city" | "asn";
@@ -638,7 +639,7 @@ export function GeoRoutingPage() {
           </div>
           <Button size="sm" onClick={() => openRule()}><Plus size={16} />{t("create")}</Button>
         </div>
-        <div className="overflow-x-auto">
+        <TableScrollRegion label={t("geoRules")}>
           <Table>
             <Table.Header><Table.Row>
               <Table.Head>#</Table.Head><Table.Head>{t("name")}</Table.Head><Table.Head>{t("geoClientA")}</Table.Head><Table.Head>{t("geoClientB")}</Table.Head><Table.Head>{t("geoRelays")}</Table.Head><Table.Head>{t("actions")}</Table.Head>
@@ -661,7 +662,7 @@ export function GeoRoutingPage() {
           </Table>
           {!overview.isLoading && (settings?.rules.length ?? 0) === 0 && <TableState tone="empty">{t("geoNoRules")}</TableState>}
           {overview.isLoading && <TableState tone="loading">{t("loading")}</TableState>}
-        </div>
+        </TableScrollRegion>
       </section>
 
       <section className="rounded-lg border border-kumo-line bg-kumo-base p-4">
