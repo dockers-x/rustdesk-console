@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use chrono::Utc;
@@ -1214,14 +1215,27 @@ pub async fn trusted_devices_for_user(
         .await
 }
 
-pub async fn trusted_device_count_for_user(
+/// One grouped query per page, bounded for SQLite's bind parameter limit.
+pub async fn trusted_device_counts(
     db: &DatabaseConnection,
-    user_id: i32,
-) -> Result<u64, DbErr> {
-    trusted_login_device::Entity::find()
-        .filter(trusted_login_device::Column::UserId.eq(user_id))
-        .count(db)
-        .await
+    user_ids: &[i32],
+) -> Result<HashMap<i32, i64>, DbErr> {
+    use trusted_login_device::Column::{Id, UserId};
+
+    let mut counts = HashMap::new();
+    for ids in user_ids.chunks(500) {
+        let rows = trusted_login_device::Entity::find()
+            .select_only()
+            .column(UserId)
+            .column_as(Id.count(), "device_count")
+            .filter(UserId.is_in(ids.iter().copied()))
+            .group_by(UserId)
+            .into_tuple::<(i32, i64)>()
+            .all(db)
+            .await?;
+        counts.extend(rows);
+    }
+    Ok(counts)
 }
 
 pub async fn delete_trusted_device(

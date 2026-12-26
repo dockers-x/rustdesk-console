@@ -1177,6 +1177,25 @@ impl UserForm {
     }
 }
 
+pub async fn user_options(
+    State(state): State<AppState>,
+    _user: AdminUser,
+    Query(q): Query<PageQuery>,
+) -> Response {
+    match services::user::options(
+        &state.db,
+        q.page.unwrap_or(1),
+        q.page_size.unwrap_or(50),
+        q.username,
+        q.user_id,
+    )
+    .await
+    {
+        Ok(options) => resp::success(options),
+        Err(e) => resp::fail(101, e.to_string()),
+    }
+}
+
 pub async fn user_list(
     State(state): State<AppState>,
     _user: AdminUser,
@@ -1192,15 +1211,19 @@ pub async fn user_list(
     .await
     {
         Ok(r) => {
-            let login_settings = services::login_security::login_settings(&state.db)
-                .await
-                .unwrap_or_default();
+            let login_settings = match services::login_security::login_settings(&state.db).await {
+                Ok(settings) => settings,
+                Err(e) => return resp::fail(101, e.to_string()),
+            };
+            let user_ids: Vec<_> = r.list.iter().map(|row| row.id).collect();
+            let counts =
+                match services::login_security::trusted_device_counts(&state.db, &user_ids).await {
+                    Ok(counts) => counts,
+                    Err(e) => return resp::fail(101, e.to_string()),
+                };
             let mut list = Vec::with_capacity(r.list.len());
             for row in r.list {
-                let trusted_device_count =
-                    services::login_security::trusted_device_count_for_user(&state.db, row.id)
-                        .await
-                        .unwrap_or(0);
+                let trusted_device_count = counts.get(&row.id).copied().unwrap_or(0);
                 let mut value = match serde_json::to_value(&row) {
                     Ok(Value::Object(map)) => map,
                     _ => serde_json::Map::new(),

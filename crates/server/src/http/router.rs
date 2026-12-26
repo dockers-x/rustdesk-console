@@ -366,6 +366,7 @@ fn admin_routes() -> Router<AppState> {
         .route("/api/admin/user/myOauth", post(admin::user_my_oauth_real))
         .route("/api/admin/user/groupUsers", post(admin::user_group_users))
         .route("/api/admin/user/list", get(admin::user_list))
+        .route("/api/admin/user/options", get(admin::user_options))
         .route("/api/admin/user/detail/:id", get(admin::user_detail))
         .route("/api/admin/user/create", post(admin::user_create))
         .route("/api/admin/user/update", post(admin::user_update))

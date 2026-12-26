@@ -462,6 +462,65 @@ pub async fn list(
     list_filtered(db, page, page_size, username_like, None).await
 }
 
+#[derive(FromQueryResult, serde::Serialize)]
+pub struct UserOption {
+    id: i32,
+    username: String,
+}
+
+#[derive(serde::Serialize)]
+pub struct UserOptions {
+    list: Vec<UserOption>,
+    selected: Option<UserOption>,
+    page: u64,
+    page_size: u64,
+    total: u64,
+}
+
+/// Relation pickers need neither account secrets nor login policy enrichment.
+pub async fn options(
+    db: &DatabaseConnection,
+    page: u64,
+    page_size: u64,
+    username: Option<String>,
+    selected_id: Option<i32>,
+) -> Result<UserOptions, DbErr> {
+    use user::Column::{Id, Username};
+
+    let (page, page_size) = paginate(page, page_size.min(200));
+    let options = user::Entity::find().select_only().columns([Id, Username]);
+    let mut query = options.clone();
+    if let Some(name) = username.filter(|s| !s.is_empty()) {
+        query = query.filter(Username.contains(&name));
+    }
+    let total = query.clone().count(db).await?;
+    let list = query
+        .order_by_asc(Id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .into_model::<UserOption>()
+        .all(db)
+        .await?;
+    // Keep an off-page assignment visible without changing totals or search results.
+    let selected = match selected_id {
+        Some(id) if id > 0 && !list.iter().any(|row| row.id == id) => {
+            options
+                .filter(Id.eq(id))
+                .into_model::<UserOption>()
+                .one(db)
+                .await?
+        }
+        _ => None,
+    };
+    Ok(UserOptions {
+        list,
+        selected,
+        page,
+        page_size,
+        total,
+    })
+}
+
 pub async fn list_filtered(
     db: &DatabaseConnection,
     page: u64,
@@ -479,6 +538,7 @@ pub async fn list_filtered(
     }
     let total = q.clone().count(db).await? as i64;
     let list = q
+        .order_by_asc(user::Column::Id)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all(db)

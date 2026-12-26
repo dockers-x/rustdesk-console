@@ -1000,6 +1000,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn user_options_are_admin_only_and_keep_off_page_assignments() {
+        use super::super::response::{CODE_NEED_LOGIN, CODE_NO_ACCESS};
+
+        let state = fixture().await;
+        let path = "/api/admin/user/options?page=2&page_size=1&user_id=3";
+        for (token, denied) in [(None, CODE_NEED_LOGIN), (Some("token-1"), CODE_NO_ACCESS)] {
+            let (_, body) = json_request(&state, "GET", path, json!(null), token).await;
+            assert_eq!(body["code"], denied);
+        }
+        let admin = Some("token-3");
+        let (_, body) = json_request(&state, "GET", path, json!(null), admin).await;
+        assert_eq!(body["data"]["total"], 3);
+        assert_eq!(body["data"]["list"], json!([{"id":2,"username":"user-2"}]));
+        assert_eq!(
+            body["data"]["selected"],
+            json!({"id":3,"username":"user-3"})
+        );
+
+        let path = "/api/admin/user/options?username=er-3&user_id=3&page_size=9999";
+        let (_, body) = json_request(&state, "GET", path, json!(null), admin).await;
+        assert_eq!(body["data"]["page_size"], 200);
+        assert_eq!(body["data"]["total"], 1);
+        assert_eq!(body["data"]["list"], json!([{"id":3,"username":"user-3"}]));
+        assert!(body["data"]["selected"].is_null());
+    }
+
+    #[tokio::test]
+    async fn user_list_groups_trusted_devices_and_never_masks_query_errors_as_zero() {
+        let state = fixture().await;
+        for (id, owner) in [(1, 2), (2, 2), (3, 3)] {
+            entity::trusted_login_device::ActiveModel {
+                user_id: Set(owner),
+                device_id: Set(format!("trusted-{id}")),
+                ..Default::default()
+            }
+            .insert(&state.db)
+            .await
+            .unwrap();
+        }
+        let path = "/api/admin/user/list?page_size=2";
+        let admin = Some("token-3");
+        let (_, body) = json_request(&state, "GET", path, json!(null), admin).await;
+        let list = &body["data"]["list"];
+        assert_eq!(list[0]["trusted_device_count"], 0);
+        assert_eq!(list[1]["trusted_device_count"], 2);
+        assert_eq!(body["data"]["total"], 3);
+
+        state
+            .db
+            .execute_unprepared("DROP TABLE trusted_login_devices")
+            .await
+            .unwrap();
+        let (_, body) = json_request(&state, "GET", path, json!(null), admin).await;
+        assert_eq!(body["code"], 101);
+        let path = "/api/admin/user/options";
+        let (_, body) = json_request(&state, "GET", path, json!(null), admin).await;
+        assert_eq!(body["code"], 0);
+    }
+
+    #[tokio::test]
     async fn address_book_rules_control_console_and_native_access_and_recycle() {
         let state = fixture().await;
         let request = |method: &'static str, path: String, data: serde_json::Value,

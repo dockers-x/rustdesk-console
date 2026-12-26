@@ -330,7 +330,7 @@ export function ResourcePage({
       )}
 
       <div className="admin-surface overflow-hidden rounded-xl border border-kumo-line">
-        <TableScrollRegion label={t(cfg.titleKey)} className="resource-table">
+        <TableScrollRegion label={t(cfg.titleKey)} className={tracksPresence ? "resource-table peer-table" : "resource-table"}>
           <Table className="min-w-max [&_th]:whitespace-nowrap [&_td]:align-middle">
             <Table.Header>
               <Table.Row>
@@ -348,14 +348,14 @@ export function ResourcePage({
               {rows.map((row, i) => (
                 <Table.Row key={String(row[idField] ?? i)}>
                   {cfg.columns.map((c) => (
-                    <Table.Cell key={c.key} className={c.hideOnMobile ? "hidden sm:table-cell" : undefined}>
+                    <Table.Cell key={c.key} data-field={c.key} data-label={tracksPresence ? t(c.label) : undefined} className={c.hideOnMobile ? "hidden sm:table-cell" : undefined}>
                       {c.render
                         ? c.render(row, t)
                         : asText(row[c.key], c.key, displayTimeZone)}
                     </Table.Cell>
                   ))}
                   {showActions && (
-                    <Table.Cell sticky={actionColumnPin}>
+                    <Table.Cell data-field="actions" sticky={actionColumnPin}>
                       <div className="flex flex-wrap items-center gap-1">
                         {cfg.rowActions?.(row, t, {
                           openDelete: (target) => {
@@ -408,19 +408,7 @@ export function ResourcePage({
         {data && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-kumo-line px-4 py-2.5 text-sm tabular-nums">
             <span role="status" className="text-kumo-subtle">{t("recordTotal", { count: total })}</span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" aria-label={t("consolePreviousPage")} title={t("consolePreviousPage")}
-                  disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                  <CaretLeft size={16} aria-hidden />
-                </Button>
-                <span aria-live="polite">{page} / {totalPages}</span>
-                <Button size="sm" variant="secondary" aria-label={t("consoleNextPage")} title={t("consoleNextPage")}
-                  disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                  <CaretRight size={16} aria-hidden />
-                </Button>
-              </div>
-            )}
+            <PageControls page={page} pages={totalPages} onPage={setPage} />
           </div>
         )}
       </div>
@@ -952,88 +940,130 @@ function TagNamesInput({
   );
 }
 
-function RelationInput({
-  field,
-  value,
-  form,
-  locked,
-  onChange,
-}: {
+function PageControls({ page, pages, onPage, pending = false }: {
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+  pending?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (pages <= 1 && page <= 1) return null;
+  return (
+    <div className="flex items-center gap-2 tabular-nums">
+      <Button type="button" size="sm" variant="secondary" aria-label={t("consolePreviousPage")} title={t("consolePreviousPage")}
+        disabled={pending || page <= 1} onClick={() => onPage(page - 1)}>
+        <CaretLeft size={16} aria-hidden />
+      </Button>
+      <span aria-live="polite">{page} / {pages || "—"}</span>
+      <Button type="button" size="sm" variant="secondary" aria-label={t("consoleNextPage")} title={t("consoleNextPage")}
+        disabled={pending || page >= pages} onClick={() => onPage(page + 1)}>
+        <CaretRight size={16} aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+interface RelationProps {
   field: FieldDef;
   value: unknown;
-  form: Record<string, unknown>;
   locked: boolean;
   onChange: (v: unknown) => void;
+}
+
+function RelationInput({ form, ...props }: RelationProps & { form: Record<string, unknown> }) {
+  const relation = props.field.relation;
+  if (!relation) return null;
+  const api = typeof relation.api === "function" ? relation.api(form) : relation.api;
+  const params = typeof relation.params === "function" ? relation.params(form) : relation.params ?? {};
+  // Switching target type or parent collection starts a fresh search.
+  return <RelationPicker key={JSON.stringify([api, params])} {...props} api={api} params={params} />;
+}
+
+function RelationPicker({ field, value, locked, onChange, api, params }: RelationProps & {
+  api: string;
+  params: Record<string, unknown>;
 }) {
   const { t } = useTranslation();
   const relation = field.relation;
-  const api = typeof relation?.api === "function" ? relation.api(form) : relation?.api;
-  const params =
-    typeof relation?.params === "function"
-      ? relation.params(form)
-      : relation?.params ?? {};
   const valueField = relation?.valueField ?? "id";
   const labelFields = relation?.labelFields ?? ["name", "username", "hostname", "id"];
+  const users = api === "/api/admin/user";
+  const selectedValue = value == null || Number(value) === 0 ? "" : String(value);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [username, setUsername] = useState("");
+  const searching = search.trim() !== username;
+  useEffect(() => {
+    if (!searching) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setUsername(search.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, searching]);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["relation", field.name, api, params],
-    enabled: Boolean(api),
-    queryFn: () =>
-      apiGet<ListResult>(`${api}/list`, {
-        page: 1,
-        page_size: RELATION_PAGE_SIZE,
-        ...params,
-      }),
+  const query = users
+    ? { page, page_size: 50, username, user_id: selectedValue || undefined }
+    : { page, page_size: RELATION_PAGE_SIZE, ...params };
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["relation", getAuthSessionId(), api, query],
+    enabled: Boolean(api) && !searching,
+    queryFn: ({ signal }) => apiGet<ListResult & { selected?: Record<string, unknown> }>(
+      `${api}/${users ? "options" : "list"}`, query, signal,
+    ),
   });
-
   const rows = data?.list ?? [];
-  const includeEmpty = relation?.includeEmptyOption ?? true;
-  const selectedValue =
-    value === null || value === undefined || Number(value) === 0
-      ? ""
-      : String(value);
+  const pages = data?.page_size ? Math.ceil(data.total / data.page_size) : 0;
+  const offPage = selectedValue && !rows.some(row => String(row[valueField]) === selectedValue);
+  const pending = isLoading || searching;
 
   return (
-    <label className="block">
-      <span className="mb-1 block text-sm">{t(field.label)}</span>
-      <select
-        className="h-9 w-full rounded-lg border border-kumo-line bg-kumo-elevated px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand"
-        value={selectedValue}
-        disabled={locked || isLoading || Boolean(error)}
-        onChange={(e) => {
-          const raw = e.target.value;
-          if (relation?.valueAsString) {
-            onChange(raw);
-          } else {
-            onChange(raw === "" ? 0 : Number(raw) || raw);
-          }
-        }}
-      >
-        {(includeEmpty || selectedValue === "") && (
-          <option value="">
-            {t(relation?.emptyLabel ?? "selectResource")}
-          </option>
-        )}
-        {rows.map((row) => {
-          const rawValue = row[valueField];
-          const label = relationLabel(row, labelFields);
-          return (
-            <option key={String(rawValue)} value={String(rawValue)}>
-              {label}
+    <div className="min-w-0">
+      <label className="block">
+        <span className="mb-1 block text-sm">{t(field.label)}</span>
+        <select
+          className="h-9 w-full rounded-lg border border-kumo-line bg-kumo-elevated px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-kumo-brand"
+          value={selectedValue}
+          disabled={locked || pending || Boolean(error)}
+          onChange={(e) => {
+            const raw = e.target.value;
+            onChange(relation?.valueAsString ? raw : raw === "" ? 0 : Number(raw) || raw);
+          }}
+        >
+          {(relation?.includeEmptyOption !== false || !selectedValue) && (
+            <option value="">{t(relation?.emptyLabel ?? "selectResource")}</option>
+          )}
+          {offPage && (
+            <option value={selectedValue}>
+              {data?.selected ? relationLabel(data.selected, labelFields) : `#${selectedValue}`}
             </option>
-          );
-        })}
-      </select>
-      <span className="mt-1 block text-xs text-kumo-subtle">
-        {error
-          ? (error as Error).message || t("operationFailed")
-          : isLoading
-            ? t("loading")
-            : field.hint
-              ? t(field.hint)
-              : t("selectResourceHint")}
-      </span>
-    </label>
+          )}
+          {rows.map((row) => (
+            <option key={String(row[valueField])} value={String(row[valueField])}>
+              {relationLabel(row, labelFields)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {users && !locked && (
+        <input
+          type="search" aria-label={t("searchUsername")} placeholder={t("searchUsername")}
+          className="mt-2 h-9 w-full rounded-lg border border-kumo-line bg-kumo-elevated px-3 text-sm"
+          value={search} onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+        />
+      )}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-kumo-subtle">
+        <span role="status">
+          {error ? error.message || t("operationFailed")
+            : pending ? t("loading")
+            : username ? rows.length ? t("recordTotal", { count: data?.total }) : t("noMatchingRecords")
+            : t(field.hint ?? "selectResourceHint")}
+        </span>
+        {error && <Button type="button" size="sm" variant="secondary" onClick={() => void refetch()}>{t("retryLoad")}</Button>}
+        {!locked && <PageControls page={page} pages={pages} pending={pending} onPage={setPage} />}
+      </div>
+    </div>
   );
 }
 

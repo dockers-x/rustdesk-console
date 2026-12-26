@@ -113,6 +113,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -125,3 +126,22 @@ jobs:
             ghcr.io/${{ github.repository }}:${{ github.ref_name }}
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rustdesk-console:latest
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rustdesk-console:${{ github.ref_name }}
+      - name: Verify published image digests
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          EXPECTED: ${{ steps.push.outputs.digest }}
+          HUB_IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/rustdesk-console
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED"
+          for image in "$HUB_IMAGE" "ghcr.io/$GITHUB_REPOSITORY"; do
+            for tag in "$GITHUB_REF_NAME" latest; do
+              for _attempt in {1..6}; do
+                digest=$(docker buildx imagetools inspect "$image:$tag" | awk '$1 == "Digest:" {print $2}') || digest=''
+                if [[ "$digest" == "$EXPECTED" ]]; then break; fi
+                sleep 5
+              done
+              echo "$image:$tag $digest"
+              test "$digest" = "$EXPECTED"
+            done
+          done

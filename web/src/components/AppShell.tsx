@@ -607,18 +607,19 @@ export function AppShell({
                 className="mb-4"
                 variant="alert"
                 icon={<ShieldCheck size={18} />}
-                title={t("adminTotpReminder")}
-                action={
-                  <>
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+                  <p className="font-medium leading-snug">{t("adminTotpReminder")}</p>
+                  <div className="flex flex-wrap gap-2 max-sm:[&_button]:min-h-11">
                     <Banner.Action onClick={() => navigate("/my#account-security")}>
                       {t("accountSecurity")}
                     </Banner.Action>
                     <Banner.Action variant="secondary" onClick={skipTotpReminder}>
                       {t("adminTotpSkipSession")}
                     </Banner.Action>
-                  </>
-                }
-              />
+                  </div>
+                </div>
+              </Banner>
             )}
             <div className="admin-page min-w-0">
               <Outlet context={isAdmin} />

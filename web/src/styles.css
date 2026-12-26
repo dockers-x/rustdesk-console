@@ -362,3 +362,95 @@ body {
     opacity: 1;
   }
 }
+
+/* Keep Kumo's modal focus and nested-dialog handling, but dock the snapshot. */
+.peer-drawer[role="dialog"] {
+  inset: 0 0 0 auto;
+  translate: none;
+  width: min(100%, 36rem);
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  scale: 1;
+}
+
+/* Allow quick actions to wrap instead of forcing the entire inventory wide. */
+.peer-table {
+  container: peers / inline-size;
+}
+.peer-table table {
+  min-width: 100%;
+}
+.peer-table td {
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.peer-table td[data-field$="peer_actions"] {
+  min-width: 9rem;
+}
+
+@container peers (width < 56rem) {
+  .peer-table table, .peer-table tbody {
+    display: block;
+  }
+  .peer-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .peer-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--console-edge);
+  }
+  .peer-table tr td[data-field] {
+    position: static;
+    overflow-wrap: anywhere;
+    padding: 0;
+    min-width: 0;
+    border: none;
+    background: transparent;
+  }
+  .peer-table td:not(:is([data-field="id"], [data-field="hostname"], [data-field$="actions"]))::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--color-kumo-subtle);
+  }
+  .peer-table td[data-field$="actions"] {
+    grid-column: 1 / -1;
+  }
+  .peer-table td[data-field$="actions"] > div {
+    justify-content: space-between;
+  }
+  .peer-table td[data-field="actions"] button {
+    flex: 1;
+    justify-content: center;
+  }
+  .peer-table td[data-field="actions"]::before {
+    display: none;
+  }
+  .peer-table td[data-field$="actions"] button {
+    min-height: 44px;
+  }
+}
+
+@container peers (36rem <= width < 56rem) {
+  .peer-table tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .peer-table td[data-field$="peer_actions"] {
+    grid-column: 1 / -2;
+  }
+  .peer-table td[data-field="actions"] {
+    grid-column: -2 / -1;
+  }
+  .peer-table td[data-field$="peer_actions"] > div {
+    justify-content: flex-start;
+  }
+}

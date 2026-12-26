@@ -4,7 +4,7 @@
 use std::path::{Component, Path as FsPath, PathBuf};
 
 use axum::extract::{Path, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rustdesk_uri::WebClientVersion;
@@ -653,32 +653,87 @@ fn webclient_v2_unavailable() -> Response {
         .into_response()
 }
 
-/// Serve `<path>` from the embedded admin SPA, with SPA fallback to `index.html`.
-async fn admin_asset(path: &str) -> Response {
-    let path = if path.is_empty() { "index.html" } else { path };
-    if let Some(f) = AdminAssets::get(path) {
-        return respond(f.data.into_owned(), path);
+fn accepts_gzip(headers: &HeaderMap) -> bool {
+    let mut wildcard = false;
+    for header in headers.get_all(header::ACCEPT_ENCODING) {
+        for entry in header.to_str().unwrap_or_default().split(',') {
+            let mut parts = entry.split(';');
+            let coding = parts.next().unwrap_or_default().trim();
+            let allowed = parts.all(|param| {
+                let Some((name, value)) = param.split_once('=') else {
+                    return false;
+                };
+                name.trim().eq_ignore_ascii_case("q")
+                    && value
+                        .trim()
+                        .parse::<f32>()
+                        .is_ok_and(|q| q > 0.0 && q <= 1.0)
+            });
+            if coding.eq_ignore_ascii_case("gzip") {
+                return allowed;
+            }
+            if coding == "*" {
+                wildcard = allowed;
+            }
+        }
     }
-    if path.starts_with("assets/") || FsPath::new(path).extension().is_some() {
-        return (StatusCode::NOT_FOUND, "Admin asset not found").into_response();
-    }
-    if let Some(f) = AdminAssets::get("index.html") {
-        return respond(f.data.into_owned(), "index.html");
-    }
-    (
-        StatusCode::NOT_FOUND,
-        "Admin UI not built into this binary. Build it from \
-         https://github.com/lejianwen/rustdesk-api-web into resources/admin and rebuild.",
+    wildcard
+}
+
+/// Only Vite's content-addressed assets are immutable. Always revalidate the
+/// SPA entry point so an upgrade can reference the new bundle immediately.
+fn admin_asset(path: &str, headers: &HeaderMap) -> Response {
+    let asset = path.starts_with("assets/");
+    let compressible = asset && (path.ends_with(".js") || path.ends_with(".css"));
+    let compressed = if compressible && accepts_gzip(headers) {
+        AdminAssets::get(&format!("{path}.gz"))
+    } else {
+        None
+    };
+    let gzip = compressed.is_some();
+    let (file, path) = match compressed.or_else(|| AdminAssets::get(path)) {
+        Some(file) => (file, path),
+        None if asset || FsPath::new(path).extension().is_some() => {
+            return (StatusCode::NOT_FOUND, "Admin asset not found").into_response();
+        }
+        None => match AdminAssets::get("index.html") {
+            Some(file) => (file, "index.html"),
+            None => return (StatusCode::NOT_FOUND, "Admin UI not built").into_response(),
+        },
+    };
+    let cache = if asset {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    let mime = mime_guess::from_path(path).first_or_octet_stream();
+    let mut response = (
+        [
+            (header::CONTENT_TYPE, mime.as_ref()),
+            (header::CACHE_CONTROL, cache),
+        ],
+        file.data,
     )
-        .into_response()
+        .into_response();
+    if compressible {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    }
+    if gzip {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    }
+    response
 }
 
-pub async fn admin_index() -> Response {
-    admin_asset("").await
+pub async fn admin_index(headers: HeaderMap) -> Response {
+    admin_asset("index.html", &headers)
 }
 
-pub async fn admin_path(Path(path): Path<String>) -> Response {
-    admin_asset(&path).await
+pub async fn admin_path(Path(path): Path<String>, headers: HeaderMap) -> Response {
+    admin_asset(&path, &headers)
 }
 
 #[cfg(test)]
@@ -686,12 +741,30 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    #[tokio::test]
-    async fn missing_admin_assets_return_not_found_instead_of_spa_html() {
-        let response = admin_asset("assets/missing-chunk.js").await;
+    #[test]
+    fn gzip_negotiation_respects_explicit_exclusions() {
+        let mut headers = HeaderMap::new();
+        assert!(!accepts_gzip(&headers));
+        for (header, allowed) in [
+            ("gzip, deflate, br", true),
+            ("GZip; q=0.5", true),
+            ("*;q=1", true),
+            ("*, gzip;q=0.0", false),
+            ("gzip;q=0, *", false),
+            ("gzip;q=bad", false),
+            ("br, identity", false),
+        ] {
+            headers.insert(header::ACCEPT_ENCODING, header.parse().unwrap());
+            assert_eq!(accepts_gzip(&headers), allowed, "{header}");
+        }
+    }
+
+    #[test]
+    fn missing_admin_assets_return_not_found_instead_of_spa_html() {
+        let response = admin_asset("assets/missing-chunk.js", &HeaderMap::new());
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
-        let response = admin_asset("missing.css").await;
+        let response = admin_asset("missing.css", &HeaderMap::new());
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 

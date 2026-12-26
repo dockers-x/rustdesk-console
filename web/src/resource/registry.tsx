@@ -188,6 +188,18 @@ const peerIdentityCol = (scope: "admin" | "my") => ({
     <PeerInfoDrawer row={r} scope={scope} />
   ),
 });
+const peerHostCol = {
+  key: "hostname",
+  label: "peerHost",
+  render: (row: Record<string, unknown>) => (
+    <div className="max-w-48 whitespace-normal [overflow-wrap:anywhere]">
+      <div className="font-medium">{String(row.alias || row.hostname || "—")}</div>
+      {Boolean(row.alias && row.hostname) && (
+        <div className="text-xs text-kumo-subtle">{String(row.hostname)}</div>
+      )}
+    </div>
+  ),
+};
 const loginPlatformCol = {
   key: "platform",
   label: "platform",
@@ -342,7 +354,7 @@ const loginClientCol = {
 };
 const USER_RELATION = {
   api: "/api/admin/user",
-  labelFields: ["username", "nickname", "email", "id"],
+  labelFields: ["username", "id"],
 };
 const GROUP_RELATION = {
   api: "/api/admin/group",
@@ -702,16 +714,17 @@ export const ADMIN_RESOURCES: ResourceConfig[] = [
     filters: [
       { name: "id", label: "deviceId" },
       { name: "hostname", label: "hostname" },
+      { name: "alias", label: "alias" },
+      { name: "ip", label: "ip" },
     ],
     columns: [
       peerIdentityCol("admin"),
-      { key: "hostname", label: "hostname" },
+      peerHostCol,
       { key: "os", label: "os" },
       { key: "username", label: "username" },
       { key: "last_online_ip", label: "ip" },
       { key: "group_id", label: "groupId" },
       { ...statusCol, label: "deviceAccessState" },
-      { key: "alias", label: "alias" },
       peerActionsCol,
     ],
     fields: [
@@ -1198,11 +1211,10 @@ export const MY_RESOURCES: ResourceConfig[] = [
     ],
     columns: [
       peerIdentityCol("my"),
-      { key: "hostname", label: "hostname" },
+      peerHostCol,
       { key: "os", label: "os" },
       { key: "username", label: "username" },
       { key: "last_online_ip", label: "ip" },
-      { key: "alias", label: "alias" },
       { key: "version", label: "version" },
       { key: "updated_at", label: "updatedAt" },
       myPeerActionsCol,
